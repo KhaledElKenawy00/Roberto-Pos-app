@@ -12,9 +12,9 @@ class ShopRepositoryImpl implements ShopRepository {
   Future<Either<Failure, Shop>> getShop() async {
     try {
       final box = HiveDatabase.shopBox;
-      final shop = box.get(shopKey);
-      if (shop != null) {
-        return Right(shop);
+      final ShopModel? shopModel = box.get(shopKey);
+      if (shopModel != null) {
+        return Right(shopModel.toEntity());
       } else {
         // Return default shop if not found
         return const Right(Shop(

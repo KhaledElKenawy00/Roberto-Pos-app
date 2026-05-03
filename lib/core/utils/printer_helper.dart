@@ -1,4 +1,8 @@
+import 'dart:convert';
+
+import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
+import 'package:image/image.dart' as img;
 import 'package:print_bluetooth_thermal/print_bluetooth_thermal.dart';
 import 'package:permission_handler/permission_handler.dart';
 
@@ -108,17 +112,79 @@ class PrinterHelper {
     required String address1,
     required String address2,
     required String phone,
+    required String logoAssetPath,
     required List<Map<String, dynamic>> items, // Name, Qty, Price, Total
     required double total,
+    required double shippingCost,
+    required double grandTotal,
+    required String deliveryMethod,
+    required String customerName,
+    required String customerAddress,
+    required String customerPhone1,
+    required String customerPhone2,
     required String footer,
+    List<String> copyLabels = const ['نسخة العميل', 'نسخة المحل'],
   }) async {
     if (!_isConnected) return;
 
-    // Construct ESC/POS bytes manually or using helper
+    List<int> bytes = [];
+
+    for (var index = 0; index < copyLabels.length; index++) {
+      bytes += await _buildReceiptBytes(
+        shopName: shopName,
+        address1: address1,
+        address2: address2,
+        phone: phone,
+        logoAssetPath: logoAssetPath,
+        items: items,
+        total: total,
+        shippingCost: shippingCost,
+        grandTotal: grandTotal,
+        deliveryMethod: deliveryMethod,
+        customerName: customerName,
+        customerAddress: customerAddress,
+        customerPhone1: customerPhone1,
+        customerPhone2: customerPhone2,
+        footer: footer,
+        copyLabel: copyLabels[index],
+      );
+
+      if (index != copyLabels.length - 1) {
+        bytes += EscPos.lineFeed;
+        bytes += EscPos.lineFeed;
+        bytes += EscPos.lineFeed;
+      }
+    }
+
+    await PrintBluetoothThermal.writeBytes(bytes);
+  }
+
+  Future<List<int>> _buildReceiptBytes({
+    required String shopName,
+    required String address1,
+    required String address2,
+    required String phone,
+    required String logoAssetPath,
+    required List<Map<String, dynamic>> items,
+    required double total,
+    required double shippingCost,
+    required double grandTotal,
+    required String deliveryMethod,
+    required String customerName,
+    required String customerAddress,
+    required String customerPhone1,
+    required String customerPhone2,
+    required String footer,
+    required String copyLabel,
+  }) async {
     List<int> bytes = [];
 
     // Init
     bytes += EscPos.init;
+
+    // Logo first
+    bytes += await _buildLogoBytes(logoAssetPath);
+    bytes += EscPos.lineFeed;
 
     // Shop Name (Center, Bold, Large)
     bytes += EscPos.alignCenter;
@@ -127,9 +193,10 @@ class PrinterHelper {
     bytes += _textToBytes(shopName);
     bytes += EscPos.lineFeed;
 
+    bytes += EscPos.textNormal;
+
     // Address & Phone (Normal, Center)
     bytes += EscPos.textNormal;
-    bytes += EscPos.boldOff;
     if (address1.isNotEmpty) {
       bytes += _textToBytes(address1);
       bytes += EscPos.lineFeed;
@@ -140,6 +207,32 @@ class PrinterHelper {
     }
     bytes += _textToBytes(phone);
     bytes += EscPos.lineFeed;
+    bytes += EscPos.boldOff;
+    bytes += _textToBytes(copyLabel);
+    bytes += EscPos.lineFeed;
+
+    if (deliveryMethod != 'pickup') {
+      bytes += _textToBytes('Delivery: $deliveryMethod');
+      bytes += EscPos.lineFeed;
+      if (customerName.isNotEmpty) {
+        bytes += _textToBytes('Customer: $customerName');
+        bytes += EscPos.lineFeed;
+      }
+      if (customerAddress.isNotEmpty) {
+        bytes += _textToBytes('Address: $customerAddress');
+        bytes += EscPos.lineFeed;
+      }
+      if (customerPhone1.isNotEmpty) {
+        bytes += _textToBytes('Phone 1: $customerPhone1');
+        bytes += EscPos.lineFeed;
+      }
+      if (customerPhone2.isNotEmpty) {
+        bytes += _textToBytes('Phone 2: $customerPhone2');
+        bytes += EscPos.lineFeed;
+      }
+      bytes += _textToBytes('Shipping: $shippingCost');
+      bytes += EscPos.lineFeed;
+    }
 
     // Date and Time
     String formattedDate =
@@ -180,6 +273,14 @@ class PrinterHelper {
     bytes += EscPos.boldOn;
     bytes += _textToBytes('TOTAL: $total');
     bytes += EscPos.lineFeed;
+    if (shippingCost > 0) {
+      bytes += EscPos.boldOff;
+      bytes += _textToBytes('Shipping: $shippingCost');
+      bytes += EscPos.lineFeed;
+      bytes += EscPos.boldOn;
+      bytes += _textToBytes('GRAND TOTAL: $grandTotal');
+      bytes += EscPos.lineFeed;
+    }
     bytes += EscPos.boldOff;
     bytes += EscPos.lineFeed;
 
@@ -191,11 +292,57 @@ class PrinterHelper {
     bytes += EscPos.lineFeed;
     bytes += EscPos.lineFeed; // Additional Feed
 
-    await PrintBluetoothThermal.writeBytes(bytes);
+    return bytes;
+  }
+
+  Future<List<int>> _buildLogoBytes(String assetPath) async {
+    try {
+      final data = await rootBundle.load(assetPath);
+      final decoded = img.decodeImage(data.buffer.asUint8List());
+      if (decoded == null) return [];
+
+      final targetWidth = decoded.width > 384 ? 384 : decoded.width;
+      final resized = img.copyResize(decoded, width: targetWidth);
+
+      final width = resized.width;
+      final height = resized.height;
+      final widthBytes = (width + 7) ~/ 8;
+
+      final bytes = <int>[];
+      bytes.addAll([0x1D, 0x76, 0x30, 0x00]);
+      bytes.add(widthBytes & 0xFF);
+      bytes.add((widthBytes >> 8) & 0xFF);
+      bytes.add(height & 0xFF);
+      bytes.add((height >> 8) & 0xFF);
+
+      for (int y = 0; y < height; y++) {
+        for (int xByte = 0; xByte < widthBytes; xByte++) {
+          int value = 0;
+          for (int bit = 0; bit < 8; bit++) {
+            final x = xByte * 8 + bit;
+            if (x < width) {
+              final pixel = resized.getPixel(x, y);
+              final red = pixel.r.toInt();
+              final green = pixel.g.toInt();
+              final blue = pixel.b.toInt();
+              final luminance =
+                  (0.299 * red + 0.587 * green + 0.114 * blue).round();
+              if (luminance < 128) {
+                value |= (0x80 >> bit);
+              }
+            }
+          }
+          bytes.add(value);
+        }
+      }
+
+      return bytes;
+    } catch (_) {
+      return [];
+    }
   }
 
   List<int> _textToBytes(String text) {
-    // Should verify encoding, but Latin-1 usually works for basic printers
-    return List.from(text.codeUnits);
+    return utf8.encode(text);
   }
 }

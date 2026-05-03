@@ -11,7 +11,7 @@ class ProductRepositoryImpl implements ProductRepository {
     try {
       final box = HiveDatabase.productBox;
       final products = box.values.toList();
-      return Right(products);
+      return Right(products.map((ProductModel e) => e.toEntity()).toList());
     } catch (e) {
       return Left(CacheFailure(e.toString()));
     }
@@ -21,11 +21,11 @@ class ProductRepositoryImpl implements ProductRepository {
   Future<Either<Failure, Product>> getProductByBarcode(String barcode) async {
     try {
       final box = HiveDatabase.productBox;
-      final product = box.values.firstWhere(
-        (element) => element.barcode == barcode,
+      final productModel = box.values.firstWhere(
+        (ProductModel element) => element.barcode == barcode,
         orElse: () => throw Exception('Product not found'),
       );
-      return Right(product);
+      return Right(productModel.toEntity());
     } catch (e) {
       return Left(CacheFailure(e.toString()));
     }

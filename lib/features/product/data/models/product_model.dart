@@ -4,20 +4,15 @@ import '../../domain/entities/product.dart';
 part 'product_model.g.dart'; // Hive generator
 
 @HiveType(typeId: 0)
-class ProductModel extends Product {
-  @override
+class ProductModel {
   @HiveField(0)
   final String id;
-  @override
   @HiveField(1)
   final String name;
-  @override
   @HiveField(2)
   final String barcode;
-  @override
   @HiveField(3)
   final double price;
-  @override
   @HiveField(4)
   final int stock;
 
@@ -27,13 +22,7 @@ class ProductModel extends Product {
     required this.barcode,
     required this.price,
     required this.stock,
-  }) : super(
-          id: id,
-          name: name,
-          barcode: barcode,
-          price: price,
-          stock: stock,
-        );
+  });
 
   factory ProductModel.fromEntity(Product product) {
     return ProductModel(

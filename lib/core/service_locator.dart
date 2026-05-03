@@ -10,6 +10,9 @@ import '../../features/shop/presentation/bloc/shop_bloc.dart';
 import '../../features/settings/data/repositories/printer_repository_impl.dart';
 import '../../features/settings/domain/repositories/printer_repository.dart';
 import '../../features/settings/presentation/bloc/printer_bloc.dart';
+import '../../features/inventory/data/repositories/inventory_repository_impl.dart';
+import '../../features/inventory/domain/repositories/inventory_repository.dart';
+import '../../features/inventory/domain/usecases/inventory_usecases.dart';
 
 final sl = GetIt.instance;
 
@@ -45,10 +48,21 @@ Future<void> init() async {
   sl.registerLazySingleton(() => DeleteProductUseCase(sl()));
   sl.registerLazySingleton(() => GetProductByBarcodeUseCase(sl()));
 
+  // Inventory usecases
+  sl.registerLazySingleton(() => GetInventoryItemsUseCase(sl()));
+  sl.registerLazySingleton(() => GetInventoryItemByIdUseCase(sl()));
+  sl.registerLazySingleton(() => AddInventoryItemUseCase(sl()));
+  sl.registerLazySingleton(() => UpdateInventoryItemUseCase(sl()));
+  sl.registerLazySingleton(() => DeleteInventoryItemUseCase(sl()));
+
   // Repository
   sl.registerLazySingleton<ProductRepository>(
     () => ProductRepositoryImpl(),
   );
+
+  // Inventory repository
+  sl.registerLazySingleton<InventoryRepository>(
+      () => InventoryRepositoryImpl());
 
   // Features - Shop
   // Use cases

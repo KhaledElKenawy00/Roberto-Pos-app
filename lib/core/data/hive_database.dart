@@ -1,11 +1,15 @@
 import 'package:hive_flutter/hive_flutter.dart';
 import '../../features/product/data/models/product_model.dart';
 import '../../features/shop/data/models/shop_model.dart';
+import '../../features/inventory/data/models/inventory_item_model.dart';
+import '../../features/inventory/data/models/transaction_log_model.dart';
 
 class HiveDatabase {
   static const String productBoxName = 'products';
   static const String shopBoxName = 'shop';
   static const String settingsBoxName = 'settings';
+  static const String inventoryBoxName = 'inventory';
+  static const String transactionBoxName = 'transactions';
 
   static Future<void> init() async {
     await Hive.initFlutter();
@@ -13,10 +17,14 @@ class HiveDatabase {
     // Register Adapters
     Hive.registerAdapter(ProductModelAdapter());
     Hive.registerAdapter(ShopModelAdapter());
+    Hive.registerAdapter(InventoryItemModelAdapter());
+    Hive.registerAdapter(TransactionLogModelAdapter());
 
     // Open Boxes
     await Hive.openBox<ProductModel>(productBoxName);
     await Hive.openBox<ShopModel>(shopBoxName);
+    await Hive.openBox<InventoryItemModel>(inventoryBoxName);
+    await Hive.openBox<TransactionLogModel>(transactionBoxName);
     await Hive.openBox(settingsBoxName); // Generic box for simple key-value
   }
 
@@ -24,4 +32,10 @@ class HiveDatabase {
       Hive.box<ProductModel>(productBoxName);
   static Box<ShopModel> get shopBox => Hive.box<ShopModel>(shopBoxName);
   static Box get settingsBox => Hive.box(settingsBoxName);
+
+  static Box<InventoryItemModel> get inventoryBox =>
+      Hive.box<InventoryItemModel>(inventoryBoxName);
+
+  static Box<TransactionLogModel> get transactionBox =>
+      Hive.box<TransactionLogModel>(transactionBoxName);
 }

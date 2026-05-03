@@ -4,23 +4,17 @@ import '../../domain/entities/shop.dart';
 part 'shop_model.g.dart';
 
 @HiveType(typeId: 1)
-class ShopModel extends Shop {
-  @override
+class ShopModel {
   @HiveField(0)
   final String name;
-  @override
   @HiveField(1)
   final String addressLine1;
-  @override
   @HiveField(2)
   final String addressLine2;
-  @override
   @HiveField(3)
   final String phoneNumber;
-  @override
   @HiveField(4)
   final String upiId;
-  @override
   @HiveField(5)
   final String footerText;
 
@@ -31,14 +25,7 @@ class ShopModel extends Shop {
     required this.phoneNumber,
     required this.upiId,
     required this.footerText,
-  }) : super(
-          name: name,
-          addressLine1: addressLine1,
-          addressLine2: addressLine2,
-          phoneNumber: phoneNumber,
-          upiId: upiId,
-          footerText: footerText,
-        );
+  });
 
   factory ShopModel.fromEntity(Shop shop) {
     return ShopModel(
@@ -51,5 +38,12 @@ class ShopModel extends Shop {
     );
   }
 
-  Shop toEntity() => this;
+  Shop toEntity() => Shop(
+        name: name,
+        addressLine1: addressLine1,
+        addressLine2: addressLine2,
+        phoneNumber: phoneNumber,
+        upiId: upiId,
+        footerText: footerText,
+      );
 }
